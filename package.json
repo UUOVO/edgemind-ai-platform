@@ -1,0 +1,19 @@
+{
+  "name": "edgemind-platform",
+  "private": true,
+  "version": "2.0.0",
+  "description": "EdgeMind 企业级 AI 应用平台：知识库 RAG + 工作流 Agent + 多模态识别",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @edgemind/api",
+    "dev:web": "npm run dev -w @edgemind/web",
+    "build": "npm run build -w @edgemind/api && npm run build -w @edgemind/web",
+    "start": "npm run start -w @edgemind/api",
+    "migrate": "npm run migrate -w @edgemind/api",
+    "seed": "npm run seed -w @edgemind/api",
+    "smoke": "npm run smoke -w @edgemind/api",
+    "typecheck": "npm run typecheck -w @edgemind/api && npm run typecheck -w @edgemind/web"
+  }
+}

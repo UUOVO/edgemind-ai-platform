@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: docker.1ms.run/pgvector/pgvector:pg16
+    container_name: edgemind-postgres
+    environment:
+      POSTGRES_USER: edgemind
+      POSTGRES_PASSWORD: edgemind
+      POSTGRES_DB: edgemind
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U edgemind -d edgemind']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 需要对象存储时启用（需能拉取 minio 镜像）。默认使用本地磁盘卷，接口保持一致。
+  # minio:
+  #   image: minio/minio:latest
+  #   command: server /data --console-address ":9001"
+  #   environment:
+  #     MINIO_ROOT_USER: minioadmin
+  #     MINIO_ROOT_PASSWORD: minioadmin
+  #   ports: ['9000:9000', '9001:9001']
+  #   volumes: [miniodata:/data]
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    container_name: edgemind-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      NODE_ENV: production
+      DATABASE_URL: postgres://edgemind:edgemind@postgres:5432/edgemind
+      EMBED_DIM: 1024
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+      CHAT_PROVIDER: ${CHAT_PROVIDER:-}
+      VISION_PROVIDER: ${VISION_PROVIDER:-}
+      EMBED_PROVIDER: ${EMBED_PROVIDER:-}
+      GLM_API_KEY: ${GLM_API_KEY:-}
+      CHAT_MODEL: ${CHAT_MODEL:-glm-4.7-flash}
+      VISION_MODEL: ${VISION_MODEL:-glm-4.6v-flash}
+      EMBED_MODEL: ${EMBED_MODEL:-embedding-3}
+      MODEL_MIN_INTERVAL_MS: ${MODEL_MIN_INTERVAL_MS:-350}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      STORAGE_DRIVER: local
+      STORAGE_DIR: /data/files
+      WORKER_ENABLED: 'true'
+      WORKER_CONCURRENCY: 2
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@edgemind.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@12345}
+    ports:
+      - '8080:8080'
+    volumes:
+      - apidata:/data
+    restart: unless-stopped
+
+  # 前端静态站点：容器内 nginx 反代 /api
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    container_name: edgemind-web
+    depends_on:
+      - api
+    ports:
+      - '3000:80'
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  apidata:

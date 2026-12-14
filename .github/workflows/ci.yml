@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    env:
+      MODEL_PROVIDER: mock
+      JWT_SECRET: ci-secret
+      SEED_ADMIN_EMAIL: admin@edgemind.local
+      SEED_ADMIN_PASSWORD: Admin@12345
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: 类型检查与构建
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: 启动 API（PGlite + Mock 模型）
+        run: |
+          npm run start -w @edgemind/api > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8080/api/health > /dev/null; then echo "API ready"; break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8080/api/health
+
+      - name: 端到端冒烟
+        run: npm run smoke
+
+      - name: 失败日志
+        if: failure()
+        run: cat api.log || true
